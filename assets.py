@@ -97,6 +97,15 @@ def font(size):
 _text_cache = {}
 
 
+def _renderer():
+    """pico2d 1.5.x는 open_canvas 뒤에 만든 renderer가 패키지(pico2d.renderer)에 안 보여서 안쪽 모듈에서 꺼냄."""
+    r = getattr(pico2d, 'renderer', None)
+    if r is None:
+        import pico2d.pico2d as core
+        r = core.renderer
+    return r
+
+
 def _render(size, s, color):
     """글자를 한 번 그림으로 만들어 캐시. pico2d Font.draw는 매번 텍스처를 새로 만들어서 느림."""
     key = (size, s, color)
@@ -111,7 +120,7 @@ def _render(size, s, color):
         if SDL_SetHint:
             SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, b'1')
         surface = TTF_RenderUTF8_Blended(f.font, s.encode('utf-8'), SDL_Color(*color))
-        texture = SDL_CreateTextureFromSurface(pico2d.renderer, surface)
+        texture = SDL_CreateTextureFromSurface(_renderer(), surface)
         SDL_FreeSurface(surface)
         img = pico2d.Image(texture)
     if len(_text_cache) > 600:
