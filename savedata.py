@@ -48,4 +48,22 @@ def reset_progress():
     save()
 
 
+# ---------- 음악 ----------
+def volume_raw():
+    """SDL_mixer 음량 (0 ~ 128)"""
+    return int(round(data['music_volume'] / 10 * 128))
+
+
+def set_music(m):
+    global music
+    music = m
+    if m:
+        m.set_volume(volume_raw())
+
+
+def apply_volume():
+    if music:
+        music.set_volume(volume_raw())
+
+
 load()
