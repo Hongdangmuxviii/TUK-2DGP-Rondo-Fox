@@ -66,4 +66,29 @@ def apply_volume():
         music.set_volume(volume_raw())
 
 
+# ---------- 진행 ----------
+def unlocked(stage):
+    return stage == 1 or (stage - 1) in data['cleared']
+
+
+def best(stage):
+    return data['best'].get(str(stage))
+
+
+def record(stage, cleared, score):
+    """결과 저장. 최고 기록을 새로 세웠으면 True."""
+    if not cleared:
+        return False
+    if stage not in data['cleared']:
+        data['cleared'].append(stage)
+        data['cleared'].sort()
+    old = best(stage)
+    new_best = old is None or score.score > old['score']
+    if new_best:
+        data['best'][str(stage)] = {'score': score.score, 'accuracy': round(score.accuracy, 1),
+                                    'rank': score.rank()}
+    save()
+    return new_best
+
+
 load()
