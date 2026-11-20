@@ -111,3 +111,26 @@ RANK_LINE = {
     'D': '그건 내 곡이 아니다. 그자의 곡도 아니고.',
 }
 
+# ---------------- 크레딧 ----------------
+CREDITS = [
+    ('title', 'Rondo Fox'),
+    ('sub', '서주와 론도 카프리치오소'),
+    ('gap', ''),
+    ('head', '기획 · 프로그래밍 · 그래픽'),
+    ('body', 'TUK 2D 게임 프로그래밍 텀 프로젝트'),
+    ('gap', ''),
+    ('head', '음악'),
+    ('body', '서주와 론도 카프리치오소 Op.28'),
+    ('body', 'MIDI 편곡 · REAPER 렌더링'),
+    ('gap', ''),
+    ('head', '글꼴'),
+    ('body', 'Noto Serif KR (SIL Open Font License)'),
+    ('gap', ''),
+    ('head', '타격 이펙트'),
+    ('body', 'patch-gg/pixelfx (MIT License)'),
+    ('gap', ''),
+    ('gap', ''),
+    ('body', '여우는 이제 자기 이름의 연주자가 되었다.'),
+    ('gap', ''),
+    ('title', '끝'),
+]
