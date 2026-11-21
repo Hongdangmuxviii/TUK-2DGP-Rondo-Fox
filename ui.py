@@ -68,3 +68,38 @@ def text_lines(size, lines, x, top_baseline, color, gap=None, align='center', al
     for i, line in enumerate(lines):
         assets.text(size, line, x, top_baseline - i * gap, color, align=align, alpha=alpha, outline_px=outline_px)
 
+
+class RealClock:
+    """음악과 상관없이 흐르는 시계. 플레이 밖에서 지휘자 손을 움직일 때 씀."""
+
+    def __init__(self):
+        self.time = 0.0
+
+    def update(self):
+        self.time += game_framework.frame_time
+
+    def draw(self):
+        pass
+
+
+def build_stage(stage_info, fox=None):
+    """배경 + 피트 + 지휘자 손을 game_world에 올림. (배경, 지휘자, 시계)를 돌려줌."""
+    game_world.clear()
+    clock = RealClock()
+    game_world.add_object(clock, game_world.BG)
+    bg = Background(stage_info['background'], stage_info['bg_tile'], stage_info['speed'])
+    game_world.add_object(bg, game_world.BG)
+    if fox:
+        game_world.add_object(fox, game_world.FOX)
+    game_world.add_object(PitForeground(), game_world.PIT)
+    conductor = Conductor(clock)
+    game_world.add_object(conductor, game_world.CONDUCTOR)
+    return bg, conductor, clock
+
+
+def hint(s, x=W - 24, y=24, align='right'):
+    assets.text(14, s, x, y, (240, 220, 190), align=align)
+
+
+def in_rect(px, py, cx, cy, w, h):
+    return abs(px - cx) <= w / 2 and abs(py - cy) <= h / 2
