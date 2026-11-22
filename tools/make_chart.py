@@ -45,3 +45,183 @@ CONFIG = {
     ),
 }
 
+
+def build(name, cfg):
+    tpb, tempos, tracks = read_midi(os.path.join(MUSIC, 'midi', name + '.mid'))
+    if cfg['tempo_fix']:
+        tempos = cfg['tempo_fix']
+
+    def sec(tick):
+        return round(tick_to_sec(tick, tpb, tempos), 3)
+
+    U = tpb // 2                    # 8분음표
+    G = U // 2                      # 16분음표 격자
+    BAR = cfg['bar_units'] * U
+    vio = [n for n in tracks[0]['notes']]
+    lh_on = {}
+    for st, en, p, vel, ch in tracks[2]['notes']:          # 화음은 가장 긴 음 하나로
+        if st not in lh_on or en > lh_on[st][0]:
+            lh_on[st] = (en, p, vel)
+    lh_ticks = sorted(lh_on)
+
+    # ---- 마디 안 박 세기 (반주가 자주 치는 자리 = 강박) ----
+    hist = {}
+    for t in lh_ticks:
+        hist[(t % BAR) // G] = hist.get((t % BAR) // G, 0) + 1.0
+    for n in vio:
+        hist[(n[0] % BAR) // G] = hist.get((n[0] % BAR) // G, 0) + 0.3
+    top = max(hist.values())
+    metric = {k: v / top for k, v in hist.items()}
+
+    def near_lh(tick, tol=40):
+        return any(abs(t - tick) <= tol for t in lh_ticks)
+
+    # ---- 1. 빠른 음 묶음(run) 찾기 ----
+    runs, i = [], 0
+    while i < len(vio):
+        j = i
+        while j + 1 < len(vio) and sec(vio[j + 1][0]) - sec(vio[j][0]) < cfg['run_gap']:
+            j += 1
+        if j - i + 1 >= 4:
+            runs.append((i, j))
+            i = j + 1
+        else:
+            i += 1
+    in_run = set()
+    for a, b in runs:
+        in_run.update(range(a, b + 1))
+
+    pitches = [(sec(n[0]), n[2]) for n in vio]
+
+    def lane_of(t, pitch):
+        around = [p for s, p in pitches if abs(s - t) <= 2.0]
+        return 'up' if pitch > statistics.median(around) else 'down'
+
+    # ---- 2. 롱노트 ----
+    holds = []          # dict(t, end, lane, pri)
+    for k, (st, en, p, vel, ch) in enumerate(vio):
+        if k in in_run:
+            continue
+        d = sec(en) - sec(st)
+        if d >= cfg['hold_min']:
+            holds.append(dict(t=sec(st), end=round(sec(en) - 0.05, 3), lane=lane_of(sec(st), p), pri=3))
+    for a, b in runs:
+        t0, t1 = sec(vio[a][0]), sec(vio[b][1])
+        if t1 - t0 >= 0.3:
+            lane = 'up' if vio[b][2] >= vio[a][2] else 'down'     # 올라가는 음계면 위 줄
+            holds.append(dict(t=t0, end=round(t1 - 0.03, 3), lane=lane, pri=4))
+    if cfg['lh_holds']:
+        flip = 0
+        for t in lh_ticks:
+            en, p, vel = lh_on[t]
+            if sec(en) - sec(t) >= 0.5:
+                holds.append(dict(t=sec(t), end=round(sec(en) - 0.06, 3), lane=('down', 'up')[flip % 2], pri=2))
+                flip += 1
+    if cfg.get('rh_holds'):
+        rh_on = {}
+        for st, en, p, vel, ch in tracks[1]['notes']:
+            if st not in rh_on or en > rh_on[st]:
+                rh_on[st] = en
+        for st, en in rh_on.items():
+            if sec(en) - sec(st) >= 0.5:
+                holds.append(dict(t=sec(st), end=round(sec(en) - 0.06, 3), lane='up', pri=1))
+    # 한 번에 롱노트 하나. 뒤 롱노트와 겹치면 앞 것을 줄여서 이어 잡게 하고, 못 줄이면 우선순위로 고름.
+    holds.sort(key=lambda h: (h['t'], -h['pri']))
+    chosen = []
+    for h in holds:
+        if chosen and chosen[-1]['t'] == h['t']:
+            continue
+        if chosen and chosen[-1]['end'] + 0.15 > h['t']:
+            last = chosen[-1]
+            if h['t'] - 0.15 - last['t'] >= 0.3:
+                last['end'] = round(h['t'] - 0.15, 3)
+            elif h['pri'] > last['pri']:
+                chosen.pop()
+            else:
+                continue
+        chosen.append(h)
+    holds = chosen
+    # 바로 이어지는 롱노트는 줄을 번갈아 (이어 잡기)
+    for a, b in zip(holds, holds[1:]):
+        if b['t'] - a['end'] < 0.4 and a['lane'] == b['lane']:
+            b['lane'] = 'up' if a['lane'] == 'down' else 'down'
+    hold_starts = {h['t'] for h in holds}
+
+    # ---- 3. 단타 후보 ----
+    cands = []
+    for k, (st, en, p, vel, ch) in enumerate(vio):
+        if k in in_run or st % G > 12 and G - st % G > 12:      # 장식음(격자 밖)은 뺌
+            continue
+        t = sec(st)
+        if t in hold_starts:
+            continue
+        prev_p = vio[k - 1][2] if k else p
+        next_p = vio[k + 1][2] if k + 1 < len(vio) else p
+        score = 3 * metric.get((st % BAR) // G, 0)
+        score += 1.5 if near_lh(st) else 0
+        score += 1.2 if (p > prev_p and p >= next_p) or (p < prev_p and p <= next_p) else 0
+        score += 0.8 if abs(p - prev_p) >= 5 else 0
+        score += 0.8 if en - st >= U else 0
+        score += 0.5 if vel >= 100 else 0
+        score += 0.3 if st % U == 0 else 0
+        cands.append(dict(t=t, lane=lane_of(t, p), score=score, bar=st // BAR, src='vio'))
+    vio_ticks = [n[0] for n in vio]
+    for st in lh_ticks:                                      # 바이올린이 쉬는 자리의 베이스
+        if any(abs(st - v) <= 40 for v in vio_ticks):
+            continue
+        t = sec(st)
+        if t in hold_starts:
+            continue
+        cands.append(dict(t=t, lane='down', score=2.5 * metric.get((st % BAR) // G, 0), bar=st // BAR, src='lh'))
+
+    # ---- 4. 중요도 순으로 고르기 ----
+    taps, per_bar = [], {}
+
+    def ok(c, ignore_cap=False):
+        t, lane = c['t'], c['lane']
+        if not ignore_cap and per_bar.get(c['bar'], 0) >= cfg['max_per_bar']:
+            return False
+        for h in holds:
+            if h['lane'] == lane and h['t'] - 0.15 <= t <= h['end'] + 0.15:
+                return False
+            if abs(t - h['t']) < 0.15:
+                return False
+            if h['t'] < t < h['end'] + 0.15:                 # 롱노트 누르는 중 다른 줄은 띄엄띄엄
+                if any(h['t'] < x['t'] < h['end'] and abs(x['t'] - t) < cfg['hold_tap_gap'] for x in taps):
+                    return False
+        near = [x for x in taps if abs(x['t'] - t) < 0.3]
+        for x in near:
+            gap = abs(x['t'] - t)
+            if x['lane'] == lane and gap < cfg['same_gap']:
+                return False
+            if x['lane'] != lane and gap < cfg['cross_gap'] and gap > 0.001:
+                return False
+            if gap <= 0.001:
+                return False
+        if len(near) >= 2:
+            return False
+        return True
+
+    for c in sorted(cands, key=lambda c: (-c['score'], c['t'])):
+        if ok(c):
+            taps.append(c)
+            per_bar[c['bar']] = per_bar.get(c['bar'], 0) + 1
+
+    # ---- 5. 강박 동시치기 ----
+    last_double_bar = -99
+    for c in sorted(taps, key=lambda c: c['t']):
+        if c['src'] != 'vio' or c['score'] < 4.5 or c['bar'] - last_double_bar < cfg['double_every']:
+            continue
+        other = 'up' if c['lane'] == 'down' else 'down'
+        if any(abs(x['t'] - c['t']) < 0.25 for x in taps if x is not c):
+            continue
+        if any(h['t'] - 0.2 <= c['t'] <= h['end'] + 0.2 for h in holds):
+            continue
+        taps.append(dict(t=c['t'], lane=other, score=0, bar=c['bar'], src='double'))
+        last_double_bar = c['bar']
+
+    notes = [dict(t=c['t'], lane=c['lane'], type='tap') for c in taps]
+    notes += [dict(t=h['t'], lane=h['lane'], type='long', end=h['end']) for h in holds]
+    notes.sort(key=lambda n: (n['t'], n['lane']))
+    return notes
+
