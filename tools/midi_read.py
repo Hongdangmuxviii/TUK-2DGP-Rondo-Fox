@@ -70,3 +70,12 @@ def read_midi(path):
         tempos.insert(0, (0, 500000))
     return tpb, tempos, tracks
 
+
+def tick_to_sec(tick, tpb, tempos):
+    sec, last_tick, us = 0.0, 0, tempos[0][1]
+    for t, u in tempos[1:]:
+        if t >= tick:
+            break
+        sec += (t - last_tick) / tpb * us / 1e6
+        last_tick, us = t, u
+    return sec + (tick - last_tick) / tpb * us / 1e6
