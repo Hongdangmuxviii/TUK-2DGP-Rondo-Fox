@@ -240,3 +240,22 @@ def report(name, notes):
     print('   가장 짧은 간격:', [round(g, 3) for g in gaps[:5]], ' 롱노트 길이:',
           round(min(n['end'] - n['t'] for n in longs), 2), '~', round(max(n['end'] - n['t'] for n in longs), 2))
 
+
+def main():
+    dry = '--dry' in sys.argv
+    for name, cfg in CONFIG.items():
+        notes = build(name, cfg)
+        report(name, notes)
+        if not dry:
+            path = os.path.join(MUSIC, 'charts', name + '_chart.json')
+            with open(path, encoding='utf-8') as f:
+                old = json.load(f)
+            out = {'stage': name, 'offset': old.get('offset', 0.0), 'audio': old.get('audio', name + '.mp3'),
+                   'notes': notes}
+            with open(path, 'w', encoding='utf-8') as f:
+                json.dump(out, f, ensure_ascii=False, indent=1)
+            print('   ->', os.path.relpath(path, ROOT))
+
+
+if __name__ == '__main__':
+    main()
