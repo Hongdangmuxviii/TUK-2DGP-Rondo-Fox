@@ -225,3 +225,18 @@ def build(name, cfg):
     notes.sort(key=lambda n: (n['t'], n['lane']))
     return notes
 
+
+def report(name, notes):
+    taps = [n for n in notes if n['type'] == 'tap']
+    longs = [n for n in notes if n['type'] == 'long']
+    times = [n['t'] for n in notes]
+    doubles = sum(1 for a, b in zip(notes, notes[1:]) if a['t'] == b['t'])
+    dur = max(n.get('end', n['t']) for n in notes)
+    print(f'{name}: 노트 {len(notes)} (단타 {len(taps)}, 롱 {len(longs)}, 동시 {doubles}), '
+          f'위 줄 {sum(n["lane"] == "up" for n in notes)}, 길이 {dur:.1f}초, 평균 {len(notes) / dur:.2f}개/초')
+    w = [sum(1 for t in times if k * 10 <= t < k * 10 + 10) for k in range(int(dur // 10) + 1)]
+    print('   10초 구간별 개수:', w)
+    gaps = sorted(b - a for a, b in zip(times, times[1:]) if b - a > 0.001)
+    print('   가장 짧은 간격:', [round(g, 3) for g in gaps[:5]], ' 롱노트 길이:',
+          round(min(n['end'] - n['t'] for n in longs), 2), '~', round(max(n['end'] - n['t'] for n in longs), 2))
+
