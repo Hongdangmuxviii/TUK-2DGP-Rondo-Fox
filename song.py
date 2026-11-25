@@ -4,6 +4,8 @@ import json
 from pico2d import get_time, load_music
 
 import config
+import savedata
+import story
 
 
 STAGES = {
@@ -14,11 +16,27 @@ STAGES = {
         numeral='Ⅰ', name='객석', subtitle='Introduction · Andante malinconico',
         speed=520,             # 노트 속도 (px/초). 느린 서주라 천천히
         bpm=54,
-        intro_lines=[('여우', '그분이 연주하던 곡이야. 나도 그분처럼…!'),
-                     ('지휘자', '또 그자의 흉내인가. 지겨운 소리다.')],
-        fail_line='흉내는 거기까지다.',
+    ),
+    2: dict(
+        chart=('music', 'charts', 'stage2_rondo_chart.json'),
+        audio=('music', 'stage2_rondo.mp3'),
+        background=('background', 'bg_stage2.png'), bg_tile=992,
+        numeral='Ⅱ', name='붉은 무대', subtitle='Rondo · Allegro ma non troppo',
+        speed=640,
+        bpm=138,
+    ),
+    3: dict(
+        chart=('music', 'charts', 'stage3_coda_chart.json'),
+        audio=('music', 'stage3_coda.mp3'),
+        background=('background', 'bg_stage3.png'), bg_tile=1462,
+        numeral='Ⅲ', name='금빛 무대', subtitle='Climax · Coda · Piu allegro',
+        speed=700,
+        bpm=130,               # 뒤쪽은 170까지 빨라지지만 판정선 반짝임은 130 기준
     ),
 }
+for _n, _info in STAGES.items():
+    _info['intro_lines'] = story.STAGE_INTRO[_n]
+    _info['fail_line'] = story.FAIL_LINE[_n]
 
 
 def load_chart(stage):
@@ -42,12 +60,12 @@ class SongClock:
 
     def __init__(self, stage):
         self.music = load_music(config.asset(*STAGES[stage]['audio']))
-        self.music.set_volume(100)
+        savedata.set_music(self.music)
         self.started = False       # 시계가 흐르기 시작했는지
         self.playing = False       # 음악이 실제로 나오는 중인지
         self.base = 0.0            # time = get_time() - base
         self.paused_at = None
-        self.offset = config.AUDIO_OFFSET
+        self.offset = config.AUDIO_OFFSET + savedata.data['offset_ms'] / 1000
 
     def start(self, lead_in=config.LEAD_IN):
         self.started = True
