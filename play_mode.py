@@ -235,7 +235,7 @@ def update():
     global phase, phase_t
     phase_t += game_framework.frame_time
     clock.update()
-    if phase == 'intro' and phase_t > INTRO_LINE_TIME:
+    if phase == 'intro' and savedata.data['auto_dialogue'] and phase_t > intro_line_time():
         next_intro_line()
     if phase == 'play':
         check_notes()
@@ -279,6 +279,9 @@ def draw():
         a = min(1.0, phase_t / 0.25)
         draw_subtitle(speaker, f'“{line}”', a)
         assets.text(13, 'SPACE 넘기기', W - 24, 24, (240, 220, 190), align='right')
+        if intro_index == 0 and phase_t < 2.5:
+            assets.text(30, f'{song.STAGES[stage]["numeral"]}  {song.STAGES[stage]["name"]}', W / 2, 470, GOLD,
+                        outline_px=3, align='center', alpha=min(1.0, phase_t / 0.3) * min(1.0, (2.5 - phase_t) / 0.5))
     elif phase == 'play' and clock.time < 1.2:
         a = 1.0 if clock.time < 0.6 else max(0.0, 1 - (clock.time - 0.6) / 0.6)
         assets.text(20, 'F 위 줄   ·   J 아래 줄', W / 2, 92, CREAM, align='center', alpha=a)
