@@ -8,6 +8,7 @@ import config
 import effects
 import game_framework
 import game_world
+import savedata
 import song
 from config import CREAM, GOLD, H, JUDGE_X, LANE_Y, W
 from fox import Fox
@@ -40,7 +41,7 @@ def init():
     info = song.STAGES[stage]
     chart, _ = song.load_chart(stage)
     clock = song.SongClock(stage)
-    speed = info['speed']
+    speed = info['speed'] * savedata.data['note_speed']
 
     background = Background(info['background'], info['bg_tile'], speed)
     game_world.add_object(background, game_world.BG)
@@ -63,8 +64,10 @@ def init():
     conductor = Conductor(clock)
     game_world.add_object(conductor, game_world.CONDUCTOR)
     # 특수 몹(위 줄)·롱노트가 화면에 들어오기 직전에만 지휘자가 휘저음
+    last_sweep = -99.0
     for n in notes:
-        if n.is_long or n.lane == 'up':
+        if (n.is_long or n.lane == 'up') and n.t - last_sweep >= 1.6:     # 노트가 많아도 너무 자주 휘젓지 않게
+            last_sweep = n.t
             appear = n.t - (W + 120 - JUDGE_X) / speed
             conductor.schedule(appear - 0.35 - 0.12, n.lane)
 
@@ -81,6 +84,7 @@ def init():
 def finish():
     if clock:
         clock.stop()
+    savedata.set_music(None)
     game_world.clear()
 
 
