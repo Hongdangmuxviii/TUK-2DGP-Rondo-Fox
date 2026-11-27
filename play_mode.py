@@ -93,7 +93,16 @@ def pause():
 
 
 def resume():
+    clock.offset = config.AUDIO_OFFSET + savedata.data['offset_ms'] / 1000   # 설정에서 바꿨을 수 있음
     clock.resume()
+
+
+def nudge_offset(d):
+    """[ ] 키 싱크 보정. 설정에도 저장해서 다음 판에도 유지."""
+    clock.offset += d
+    savedata.data['offset_ms'] = int(round((clock.offset - config.AUDIO_OFFSET) * 1000))
+    savedata.save()
+    hud.offset_msg_t = 1.5
 
 
 # ---------------- 판정 ----------------
@@ -177,8 +186,10 @@ def handle_events():
             game_framework.quit()
         elif e.type == SDL_MOUSEMOTION:
             hud.hover = hud.pause_button_hit(e.x, H - 1 - e.y)
-        elif e.type == SDL_MOUSEBUTTONDOWN and hud.pause_button_hit(e.x, H - 1 - e.y) and phase == 'play':
+        elif e.type == SDL_MOUSEBUTTONDOWN and hud.pause_button_hit(e.x, H - 1 - e.y) and phase in ('play', 'intro'):
             open_pause()
+        elif e.type == SDL_MOUSEBUTTONDOWN and phase == 'intro':
+            next_intro_line()
         elif e.type == SDL_KEYDOWN:
             if e.key == SDLK_ESCAPE:
                 if phase in ('play', 'intro'):
@@ -189,11 +200,9 @@ def handle_events():
                 held.add(KEY_LANE[e.key])
                 press([KEY_LANE[e.key]])
             elif e.key == SDLK_LEFTBRACKET:
-                clock.offset -= 0.01
-                hud.offset_msg_t = 1.5
+                nudge_offset(-0.01)
             elif e.key == SDLK_RIGHTBRACKET:
-                clock.offset += 0.01
-                hud.offset_msg_t = 1.5
+                nudge_offset(0.01)
         elif e.type == SDL_KEYUP and e.key in KEY_LANE:
             lane = KEY_LANE[e.key]
             held.discard(lane)
@@ -206,7 +215,9 @@ def open_pause():
     game_framework.push_mode(pause_mode)
 
 
-INTRO_LINE_TIME = 2.2
+def intro_line_time():
+    lines = song.STAGES[stage]['intro_lines']
+    return 1.6 + 0.07 * len(lines[min(intro_index, len(lines) - 1)][1])
 
 
 def next_intro_line():
