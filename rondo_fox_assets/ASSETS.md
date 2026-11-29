@@ -146,7 +146,7 @@ def draw_bg(image, tile_w, scroll):
   - REAPER에서 바이올린 Violin One + 피아노 Piano Uno로 렌더링. 앞 공백을 잘라 음악 첫 음이 0초.
 - `charts/stageN_*_chart.json`: `{"offset":0.0,"audio":"...mp3","notes":[{"t":초,"lane":"up"|"down","type":"tap"|"long","end":초}]}`
   - `t`는 mp3 재생 시작 기준 초. up = F(위 줄), down = J(아래 줄). long은 `end`까지 누르기(타이).
-  - 노트 수: 1스테이지 16, 2스테이지 107, 3스테이지 112.
+  - 노트 수: 1스테이지 16, 2스테이지 288(롱 42), 3스테이지 199(롱 39). 2·3스테이지는 `tools/make_chart.py`로 MIDI에서 생성.
 - `midi/*.mid`: 렌더링에 쓴 원본 MIDI (셈여림은 velocity에 반영). 음색 다시 뽑을 때 사용.
 - 주의: 3스테이지는 렌더링 때 170 BPM 전환이 14박 늦게 걸려서, 그 구간 채보 시간을 음원에 맞춰 옮겨 둠. MIDI로 다시 렌더링하면 채보도 다시 맞춰야 함.
 
